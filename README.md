@@ -7,10 +7,10 @@ pane.
 ```
  cockpit · herdr  workspace: projects (ctrl+a: todas)        agora   17 tabs · 4 sujos · 1 atrás
     tab                          repo                    branch              sujo      ↑↓  último
- ●  ciphera                      ciphera                 feature/vault-acce…     —       —    há 3d
+ ●  app                         app                     feature/vault-acce…     —       —    há 3d
  ·  api                       api                  chore/adopt-v6.6.0     13       —    há 2d
  ·  vaultwarden-and-acme-…     tools                   main                    3      ↓4    há 3d
- ✓  gaffer                       gaffer-soccer-sim…      feature/gaffer-fee…     —       —    há 1h
+ ✓  demo-app                    demo-app                feature/demo-fee…       —       —    há 1h
 ```
 
 ## Como funciona

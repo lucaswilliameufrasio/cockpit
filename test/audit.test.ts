@@ -36,7 +36,7 @@ const audit: AuditSnapshot = {
       policy: { compliant: false, high: 2, findings: [{ code: "forbidden", harness: "opencode", server: "jira" }] },
     },
     {
-      name: "mac-mini-jcpm",
+      name: "mac-mini-work",
       tags: ["company"],
       servers: 22,
       high: 8,
@@ -92,7 +92,7 @@ test("tui: ctrl+m mostra hosts e enter abre achados", () => {
   const mcp = app.screen().join("\n")
   assert.ok(mcp.includes("mcp"))
   assert.ok(mcp.includes("ursoc"))
-  assert.ok(mcp.includes("mac-mini-jcpm"))
+  assert.ok(mcp.includes("mac-mini-work"))
   assert.ok(mcp.includes("8 high") || mcp.includes("!8"))
 
   app.press("enter")
