@@ -1,0 +1,24 @@
+{
+  "name": "cockpit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Painel das tabs do Herdr: repositório, branch e sujeira de cada uma",
+  "bin": {
+    "cockpit": "./bin/cockpit"
+  },
+  "scripts": {
+    "dev": "node src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/model.test.ts test/app.test.ts test/cache.test.ts test/audit.test.ts",
+    "build": "scriptc build src/main.ts -o cockpit-bin"
+  },
+  "dependencies": {
+    "tui": "^0.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "scriptc": "^0.5.1",
+    "typescript": "^7.0.2"
+  }
+}
