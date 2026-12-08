@@ -15,8 +15,23 @@ import { collect } from "./collect.ts"
 import { serveMcp } from "./mcp.ts"
 import { cockpitTools } from "./tools.ts"
 
+const VERSION = "0.1.0"
+
+const HELP = `cockpit — painel do popup do Herdr
+
+uso:
+  cockpit               abre a TUI
+  cockpit mcp           servidor MCP (stdio, somente leitura)
+  cockpit --version     mostra a versão
+  cockpit --help        mostra esta ajuda`
+
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  console.log(HELP)
+  process.exit(0)
+}
+
 if (process.argv.includes("--version") || process.argv.includes("-v")) {
-  console.log("cockpit 0.1.0")
+  console.log(`cockpit ${VERSION}`)
   process.exit(0)
 }
 
