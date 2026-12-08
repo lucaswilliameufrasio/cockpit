@@ -1,9 +1,9 @@
 {
   "name": "cockpit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Painel das tabs do Herdr: reposit\u00f3rio, branch e sujeira de cada uma",
+  "description": "Painel das tabs do Herdr: repositório, branch e sujeira de cada uma",
   "bin": {
     "cockpit": "./bin/cockpit"
   },
