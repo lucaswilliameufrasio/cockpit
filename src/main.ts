@@ -15,7 +15,7 @@ import { collect } from "./collect.ts"
 import { serveMcp } from "./mcp.ts"
 import { cockpitTools } from "./tools.ts"
 
-const VERSION = "0.1.0"
+import { VERSION } from "./version.ts"
 
 const HELP = `cockpit — painel do popup do Herdr
 
