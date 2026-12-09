@@ -7,7 +7,8 @@ const SCRIPT = `
 cd -- "$1" 2>/dev/null || exit 3
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 4
 printf 'ROOT\\t%s\\n' "$root"
-git status --porcelain=v2 --branch --untracked-files=normal 2>/dev/null
+status=$(git status --porcelain=v2 --branch --untracked-files=normal 2>&1) || { printf '%s\\n' "$status" >&2; exit 5; }
+printf '%s\\n' "$status"
 printf '%s\\n' '---COCKPIT-LOG---'
 git log -1 --format='%ct%x09%s' 2>/dev/null
 printf '%s\\n' '---COCKPIT-DIRS---'
@@ -26,7 +27,7 @@ export function readRepo(cwd: string): Promise<RepoRead> {
       "sh",
       ["-c", SCRIPT, "sh", cwd],
       { timeout: 15_000, maxBuffer: 8 * 1024 * 1024 },
-      (error, stdout) => {
+      (error, stdout, stderr) => {
         if (error) {
           const code = (error as { code?: number }).code
           if (code === 3) {
@@ -35,6 +36,11 @@ export function readRepo(cwd: string): Promise<RepoRead> {
           }
           if (code === 4) {
             resolve({ repo: null, error: "" })
+            return
+          }
+          if (code === 5) {
+            const detail = stderr.trim()
+            resolve({ repo: null, error: `git status falhou em ${cwd}${detail === "" ? "" : `: ${detail}`}` })
             return
           }
           resolve({ repo: null, error: `git falhou em ${cwd}: ${error.message}` })
