@@ -1,8 +1,25 @@
 /** Cache curto do último retrato, para o popup abrir com conteúdo antes da coleta. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { randomBytes } from "node:crypto"
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import type { AuditSnapshot, Snapshot } from "./model.ts"
+
+function writeAtomically(path: string, contents: string): void {
+  mkdirSync(dirname(path), { recursive: true })
+  const temporary = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`
+  try {
+    writeFileSync(temporary, contents)
+    renameSync(temporary, path)
+  } catch (error) {
+    try {
+      unlinkSync(temporary)
+    } catch {
+      // O temporário já pode ter sido movido; o erro original é o que importa.
+    }
+    throw error
+  }
+}
 
 export function defaultCachePath(): string {
   const base = process.env.XDG_STATE_HOME ?? join(process.env.HOME ?? "", ".local", "state")
@@ -24,10 +41,7 @@ export function readCache(path: string): Snapshot | null {
 }
 
 export function writeCache(path: string, snapshot: Snapshot): void {
-  mkdirSync(dirname(path), { recursive: true })
-  const temporary = `${path}.tmp`
-  writeFileSync(temporary, JSON.stringify(snapshot))
-  renameSync(temporary, path)
+  writeAtomically(path, JSON.stringify(snapshot))
 }
 
 export function readAuditCache(path: string): AuditSnapshot | null {
@@ -40,10 +54,7 @@ export function readAuditCache(path: string): AuditSnapshot | null {
 }
 
 export function writeAuditCache(path: string, snapshot: AuditSnapshot): void {
-  mkdirSync(dirname(path), { recursive: true })
-  const temporary = `${path}.tmp`
-  writeFileSync(temporary, JSON.stringify(snapshot))
-  renameSync(temporary, path)
+  writeAtomically(path, JSON.stringify(snapshot))
 }
 
 const AGENT_STATES = new Set(["working", "idle", "blocked", "done", "unknown"])

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { execFile } from "node:child_process"
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -112,4 +113,33 @@ test("cache de auditoria com host quebrado é descartado", () => {
   }
   writeAuditCache(path, snapshot)
   assert.equal(readAuditCache(path)?.hosts[0]?.name, "ursoc")
+})
+
+test("gravações simultâneas no mesmo cache não se atropelam", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cockpit-cache-"))
+  const path = join(dir, "snapshot.json")
+  const writer = join(dir, "writer.mjs")
+  const module = join(import.meta.dirname, "..", "src", "cache.ts")
+  writeFileSync(
+    writer,
+    `import { writeCache } from ${JSON.stringify(module)}
+const path = process.argv[2]
+for (let index = 0; index < 200; index++) {
+  writeCache(path, { schema: 1, generatedAt: Date.now(), activeWorkspaceId: null, workspaces: [], errors: [] })
+}
+`,
+  )
+
+  await Promise.all(
+    Array.from(
+      { length: 6 },
+      () =>
+        new Promise<void>((resolve, reject) => {
+          execFile("node", [writer, path], (error) => (error === null ? resolve() : reject(error)))
+        }),
+    ),
+  )
+
+  assert.equal(readCache(path)?.schema, 1)
+  assert.deepEqual(readdirSync(dir).filter((name) => name.endsWith(".tmp")), [])
 })
