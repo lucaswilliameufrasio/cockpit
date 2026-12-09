@@ -289,3 +289,42 @@ test("auditoria antiga não sobrescreve a mais recente", async () => {
   assert.match(screen, /nova/)
   assert.doesNotMatch(screen, /velha/)
 })
+
+test("falha da auditoria espera antes de tentar de novo; ctrl+r força", () => {
+  let current = NOW
+  let calls = 0
+  const app = createTestApp({
+    ...createCockpit({
+      initial: snapshot({ generatedAt: NOW }),
+      load: () => snapshot(),
+      loadAudit: () => {
+        calls++
+        throw new Error("ssh fora")
+      },
+      now: () => current,
+      auditRefreshMs: 60_000,
+      onQuit: () => {},
+    }),
+    columns: 120,
+    rows: 20,
+  })
+  app.settle()
+  app.press("ctrl+m")
+  app.settle()
+  assert.equal(calls, 1)
+  assert.match(app.screen().join("\n"), /ssh fora/)
+
+  app.press("ctrl+m")
+  app.press("ctrl+m")
+  app.settle()
+  assert.equal(calls, 1)
+
+  current += 60_001
+  app.press("ctrl+m")
+  app.press("ctrl+m")
+  app.settle()
+  assert.equal(calls, 2)
+
+  app.press("ctrl+r")
+  assert.equal(calls, 3)
+})

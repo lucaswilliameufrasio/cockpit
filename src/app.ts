@@ -97,6 +97,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   let auditError = ""
   let auditLoading = false
   let auditLoadedAt = audit?.generatedAt ?? 0
+  let auditRetryAt = 0
   let auditCursor: string | null = null
   let auditGeneration = 0
 
@@ -156,6 +157,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   function applyAudit(next: AuditSnapshot, frame: Frame): void {
     audit = next
     auditError = ""
+    auditRetryAt = 0
     auditLoading = false
     auditLoadedAt = now()
     if (auditCursor !== null && !next.hosts.some((host) => host.name === auditCursor)) auditCursor = null
@@ -164,6 +166,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
 
   function failAudit(reason: unknown, frame: Frame): void {
     auditError = reason instanceof Error ? reason.message : String(reason)
+    auditRetryAt = now() + (options.auditRefreshMs ?? 120_000)
     auditLoading = false
     auditLoadedAt = now()
     frame.redraw()
@@ -171,12 +174,14 @@ export function createCockpit(options: CockpitOptions): AppOptions {
 
   function ensureAudit(frame: Frame): void {
     if (auditLoading) return
+    if (auditError !== "" && now() < auditRetryAt) return
     if (audit !== null && now() - auditLoadedAt < (options.auditRefreshMs ?? 120_000) && auditError === "") return
     auditLoading = true
     const generation = ++auditGeneration
     if (options.loadAudit === undefined) {
       auditLoading = false
       auditError = "sem loader de auditoria"
+      auditRetryAt = now() + (options.auditRefreshMs ?? 120_000)
       return
     }
     let result: AuditSnapshot | Promise<AuditSnapshot>
@@ -204,6 +209,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
     auditLoadedAt = 0
     auditLoading = false
     auditError = ""
+    auditRetryAt = 0
     ensureAudit(frame)
   }
 
