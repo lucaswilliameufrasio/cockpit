@@ -83,6 +83,8 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   let loading = false
   let loadedAt = snapshot?.generatedAt ?? 0
   let fromCache = snapshot !== null
+  let loadStarted = false
+  let loadGeneration = 0
 
   let mode: Mode = "list"
   let scope: Scope = "workspace"
@@ -95,7 +97,9 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   let auditError = ""
   let auditLoading = false
   let auditLoadedAt = audit?.generatedAt ?? 0
+  let auditRetryAt = 0
   let auditCursor: string | null = null
+  let auditGeneration = 0
 
   let navigate: ((key: Key) => boolean) | null = null
   let auditNavigate: ((key: Key) => boolean) | null = null
@@ -119,8 +123,10 @@ export function createCockpit(options: CockpitOptions): AppOptions {
 
   function ensureLoad(frame: Frame): void {
     if (loading) return
-    if (snapshot !== null && now() - loadedAt < refreshMs) return
+    if (loadStarted && snapshot !== null && now() - loadedAt < refreshMs) return
+    loadStarted = true
     loading = true
+    const generation = ++loadGeneration
     let result: Snapshot | Promise<Snapshot>
     try {
       result = options.load()
@@ -129,7 +135,14 @@ export function createCockpit(options: CockpitOptions): AppOptions {
       return
     }
     if (isThenable(result)) {
-      result.then((next) => apply(next, frame), (error) => fail(error, frame))
+      result.then(
+        (next) => {
+          if (generation === loadGeneration) apply(next, frame)
+        },
+        (error) => {
+          if (generation === loadGeneration) fail(error, frame)
+        },
+      )
       return
     }
     apply(result, frame)
@@ -144,6 +157,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   function applyAudit(next: AuditSnapshot, frame: Frame): void {
     audit = next
     auditError = ""
+    auditRetryAt = 0
     auditLoading = false
     auditLoadedAt = now()
     if (auditCursor !== null && !next.hosts.some((host) => host.name === auditCursor)) auditCursor = null
@@ -152,6 +166,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
 
   function failAudit(reason: unknown, frame: Frame): void {
     auditError = reason instanceof Error ? reason.message : String(reason)
+    auditRetryAt = now() + (options.auditRefreshMs ?? 120_000)
     auditLoading = false
     auditLoadedAt = now()
     frame.redraw()
@@ -159,11 +174,14 @@ export function createCockpit(options: CockpitOptions): AppOptions {
 
   function ensureAudit(frame: Frame): void {
     if (auditLoading) return
+    if (auditError !== "" && now() < auditRetryAt) return
     if (audit !== null && now() - auditLoadedAt < (options.auditRefreshMs ?? 120_000) && auditError === "") return
     auditLoading = true
+    const generation = ++auditGeneration
     if (options.loadAudit === undefined) {
       auditLoading = false
       auditError = "sem loader de auditoria"
+      auditRetryAt = now() + (options.auditRefreshMs ?? 120_000)
       return
     }
     let result: AuditSnapshot | Promise<AuditSnapshot>
@@ -174,7 +192,14 @@ export function createCockpit(options: CockpitOptions): AppOptions {
       return
     }
     if (isThenable(result)) {
-      result.then((next) => applyAudit(next, frame), (error) => failAudit(error, frame))
+      result.then(
+        (next) => {
+          if (generation === auditGeneration) applyAudit(next, frame)
+        },
+        (error) => {
+          if (generation === auditGeneration) failAudit(error, frame)
+        },
+      )
       return
     }
     applyAudit(result, frame)
@@ -184,6 +209,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
     auditLoadedAt = 0
     auditLoading = false
     auditError = ""
+    auditRetryAt = 0
     ensureAudit(frame)
   }
 
@@ -438,6 +464,16 @@ export function createCockpit(options: CockpitOptions): AppOptions {
     }
     const hosts = auditHosts()
     if (hosts.length === 0) {
+      if (audit.errors.length > 0) {
+        text(frame, rect.x, rect.y + 1, "a auditoria falhou:", frame.theme.destructive, rect)
+        let y = rect.y + 2
+        for (const error of audit.errors.slice(0, 5)) {
+          if (y >= rect.y + rect.rows) break
+          text(frame, rect.x, y, clip(error, rect.columns), frame.theme.destructive, rect)
+          y++
+        }
+        return
+      }
       text(frame, rect.x, rect.y + 1, "nenhum host no hosts.toml.", frame.theme.muted, rect)
       return
     }

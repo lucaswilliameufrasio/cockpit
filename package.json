@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node src/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/model.test.ts test/app.test.ts test/cache.test.ts test/audit.test.ts",
+    "test": "node --test test/model.test.ts test/app.test.ts test/cache.test.ts test/audit.test.ts test/git.test.ts test/tools.test.ts test/mcp.test.ts",
     "build": "scriptc build src/main.ts -o cockpit-bin",
     "version:sync": "node scripts/version.mjs",
     "prebuild": "node scripts/version.mjs",

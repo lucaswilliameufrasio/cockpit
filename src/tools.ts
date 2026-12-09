@@ -84,6 +84,8 @@ export function cockpitTools(): McpTool[] {
           activeWorkspaceId: snapshot.activeWorkspaceId,
           count: rows.length,
           tabs: rows.map(({ workspace: found, tab }) => tabView(found, tab)),
+          partial: snapshot.errors.length > 0,
+          errors: snapshot.errors,
         }
       },
     },
@@ -102,7 +104,11 @@ export function cockpitTools(): McpTool[] {
         const snapshot = await freshSnapshot()
         const found = flatten(snapshot).find((entry) => entry.tab.id === id)
         if (found === undefined) throw new Error(`tab "${id}" não encontrada`)
-        return tabView(found.workspace, found.tab)
+        return {
+          ...tabView(found.workspace, found.tab),
+          partial: snapshot.errors.length > 0,
+          errors: snapshot.errors,
+        }
       },
     },
     {
