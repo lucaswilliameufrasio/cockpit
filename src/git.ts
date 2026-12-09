@@ -6,12 +6,12 @@ import type { RepoState } from "./model.ts"
 const SCRIPT = `
 cd -- "$1" 2>/dev/null || exit 3
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 4
-printf 'ROOT\\t%s\\n' "$root"
+printf 'ROOT\\0%s\\0' "$root"
 status=$(git status --porcelain=v2 --branch --untracked-files=normal 2>&1) || { printf '%s\\n' "$status" >&2; exit 5; }
 printf '%s\\n' "$status"
-printf '%s\\n' '---COCKPIT-LOG---'
+printf '\\0'
 git log -1 --format='%ct%x09%s' 2>/dev/null
-printf '%s\\n' '---COCKPIT-DIRS---'
+printf '\\0'
 git rev-parse --git-dir --git-common-dir 2>/dev/null
 `
 
@@ -53,14 +53,15 @@ export function readRepo(cwd: string): Promise<RepoRead> {
 }
 
 export function parseRepo(cwd: string, output: string): RepoState | null {
-  const [statusPart = "", rest = ""] = output.split("---COCKPIT-LOG---")
-  const [logPart = "", dirsPart = ""] = rest.split("---COCKPIT-DIRS---")
+  const parts = output.split("\0")
+  if (parts[0] !== "ROOT") return null
+  const root = (parts[1] ?? "").trim()
+  if (root === "") return null
+  const statusPart = parts[2] ?? ""
+  const logPart = (parts[3] ?? "").trim()
+  const dirsPart = parts[4] ?? ""
 
   const lines = statusPart.split("\n")
-  const rootLine = lines.find((line) => line.startsWith("ROOT\t"))
-  if (!rootLine) return null
-  const root = rootLine.slice("ROOT\t".length).trim()
-  if (root === "") return null
 
   let branch: string | null = null
   let detached = false

@@ -39,3 +39,29 @@ test("diretório sem repositório não é erro", async () => {
   assert.equal(outcome.repo, null)
   assert.equal(outcome.error, "")
 })
+
+test("arquivo com o nome do separador antigo não quebra o status", async () => {
+  const dir = repoDir()
+  writeFileSync(join(dir, "---COCKPIT-LOG---"), "x\n")
+
+  const outcome = await readRepo(dir)
+
+  assert.equal(outcome.repo?.untracked, 1)
+  assert.equal(outcome.repo?.lastSubject, "init")
+})
+
+test("assunto de commit com o separador antigo não quebra o log", async () => {
+  const dir = repoDir()
+  writeFileSync(join(dir, "b.txt"), "b\n")
+  execFileSync("git", ["add", "b.txt"], { cwd: dir })
+  execFileSync(
+    "git",
+    ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "---COCKPIT-DIRS---"],
+    { cwd: dir },
+  )
+
+  const outcome = await readRepo(dir)
+
+  assert.equal(outcome.repo?.lastSubject, "---COCKPIT-DIRS---")
+  assert.equal(outcome.repo?.worktree, false)
+})
