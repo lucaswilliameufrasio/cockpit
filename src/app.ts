@@ -83,6 +83,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   let loading = false
   let loadedAt = snapshot?.generatedAt ?? 0
   let fromCache = snapshot !== null
+  let loadStarted = false
 
   let mode: Mode = "list"
   let scope: Scope = "workspace"
@@ -119,7 +120,8 @@ export function createCockpit(options: CockpitOptions): AppOptions {
 
   function ensureLoad(frame: Frame): void {
     if (loading) return
-    if (snapshot !== null && now() - loadedAt < refreshMs) return
+    if (loadStarted && snapshot !== null && now() - loadedAt < refreshMs) return
+    loadStarted = true
     loading = true
     let result: Snapshot | Promise<Snapshot>
     try {

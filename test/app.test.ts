@@ -147,7 +147,7 @@ test("avisa quando há diretório fora de repositório git", () => {
   assert.match(app.screen().join("\n"), /avisos: 1/)
 })
 
-test("cache recente pinta na hora, sem coletar", () => {
+test("cache recente pinta na hora e atualiza em segundo plano", () => {
   let calls = 0
   const app = createTestApp({
     ...createCockpit({
@@ -165,8 +165,7 @@ test("cache recente pinta na hora, sem coletar", () => {
   app.settle()
   const screen = app.screen().join("\n")
   assert.match(screen, /backoffice/)
-  assert.match(screen, /cache/)
-  assert.equal(calls, 0)
+  assert.equal(calls, 1)
 })
 
 test("cache velho dispara a coleta na primeira pintura", () => {
