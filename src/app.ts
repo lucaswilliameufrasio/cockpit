@@ -84,6 +84,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   let loadedAt = snapshot?.generatedAt ?? 0
   let fromCache = snapshot !== null
   let loadStarted = false
+  let loadGeneration = 0
 
   let mode: Mode = "list"
   let scope: Scope = "workspace"
@@ -97,6 +98,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
   let auditLoading = false
   let auditLoadedAt = audit?.generatedAt ?? 0
   let auditCursor: string | null = null
+  let auditGeneration = 0
 
   let navigate: ((key: Key) => boolean) | null = null
   let auditNavigate: ((key: Key) => boolean) | null = null
@@ -123,6 +125,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
     if (loadStarted && snapshot !== null && now() - loadedAt < refreshMs) return
     loadStarted = true
     loading = true
+    const generation = ++loadGeneration
     let result: Snapshot | Promise<Snapshot>
     try {
       result = options.load()
@@ -131,7 +134,14 @@ export function createCockpit(options: CockpitOptions): AppOptions {
       return
     }
     if (isThenable(result)) {
-      result.then((next) => apply(next, frame), (error) => fail(error, frame))
+      result.then(
+        (next) => {
+          if (generation === loadGeneration) apply(next, frame)
+        },
+        (error) => {
+          if (generation === loadGeneration) fail(error, frame)
+        },
+      )
       return
     }
     apply(result, frame)
@@ -163,6 +173,7 @@ export function createCockpit(options: CockpitOptions): AppOptions {
     if (auditLoading) return
     if (audit !== null && now() - auditLoadedAt < (options.auditRefreshMs ?? 120_000) && auditError === "") return
     auditLoading = true
+    const generation = ++auditGeneration
     if (options.loadAudit === undefined) {
       auditLoading = false
       auditError = "sem loader de auditoria"
@@ -176,7 +187,14 @@ export function createCockpit(options: CockpitOptions): AppOptions {
       return
     }
     if (isThenable(result)) {
-      result.then((next) => applyAudit(next, frame), (error) => failAudit(error, frame))
+      result.then(
+        (next) => {
+          if (generation === auditGeneration) applyAudit(next, frame)
+        },
+        (error) => {
+          if (generation === auditGeneration) failAudit(error, frame)
+        },
+      )
       return
     }
     applyAudit(result, frame)

@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { createTestApp } from "tui"
 
 import { createCockpit } from "../src/app.ts"
-import type { RepoState, Snapshot, TabState, WorkspaceState } from "../src/model.ts"
+import type { AuditSnapshot, RepoState, Snapshot, TabState, WorkspaceState } from "../src/model.ts"
 
 const NOW = 1_795_000_000_000
 
@@ -82,6 +82,36 @@ function appWith(load: () => Snapshot) {
     columns: 120,
     rows: 24,
   })
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+function auditSnapshot(name: string): AuditSnapshot {
+  return {
+    schema: 1,
+    generatedAt: NOW,
+    hosts: [
+      {
+        name,
+        tags: [],
+        servers: 1,
+        high: 0,
+        medium: 0,
+        low: 0,
+        note: "limpo",
+        findings: [],
+        error: "",
+        policy: null,
+      },
+    ],
+    errors: [],
+  }
 }
 
 test("mostra as tabs do workspace ativo", () => {
@@ -187,4 +217,75 @@ test("cache velho dispara a coleta na primeira pintura", () => {
   app.settle()
   assert.equal(calls, 1)
   assert.doesNotMatch(app.screen().join("\n"), /cache/)
+})
+
+test("coleta antiga não sobrescreve a mais recente", async () => {
+  const first = deferred<Snapshot>()
+  const second = deferred<Snapshot>()
+  const calls = [first.promise, second.promise]
+  let call = 0
+  const app = createTestApp({
+    ...createCockpit({
+      initial: snapshot({ generatedAt: NOW }),
+      load: () => calls[call++] ?? second.promise,
+      now: () => NOW,
+      onQuit: () => {},
+    }),
+    columns: 120,
+    rows: 20,
+  })
+  app.settle()
+  app.press("ctrl+r")
+  await Promise.resolve()
+
+  second.resolve(snapshot({ workspaces: [workspace({ label: "nova" })] }))
+  await Promise.resolve()
+  await Promise.resolve()
+  app.settle()
+
+  first.resolve(snapshot({ workspaces: [workspace({ label: "velha" })] }))
+  await Promise.resolve()
+  await Promise.resolve()
+  app.settle()
+
+  const screen = app.screen().join("\n")
+  assert.match(screen, /nova/)
+  assert.doesNotMatch(screen, /velha/)
+})
+
+test("auditoria antiga não sobrescreve a mais recente", async () => {
+  const first = deferred<AuditSnapshot>()
+  const second = deferred<AuditSnapshot>()
+  const calls = [first.promise, second.promise]
+  let call = 0
+  const app = createTestApp({
+    ...createCockpit({
+      initial: snapshot({ generatedAt: NOW }),
+      load: () => snapshot(),
+      loadAudit: () => calls[call++] ?? second.promise,
+      now: () => NOW,
+      onQuit: () => {},
+    }),
+    columns: 120,
+    rows: 20,
+  })
+  app.settle()
+  app.press("ctrl+m")
+  app.settle()
+  app.press("ctrl+r")
+  await Promise.resolve()
+
+  second.resolve(auditSnapshot("nova"))
+  await Promise.resolve()
+  await Promise.resolve()
+  app.settle()
+
+  first.resolve(auditSnapshot("velha"))
+  await Promise.resolve()
+  await Promise.resolve()
+  app.settle()
+
+  const screen = app.screen().join("\n")
+  assert.match(screen, /nova/)
+  assert.doesNotMatch(screen, /velha/)
 })
