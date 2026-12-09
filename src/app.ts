@@ -464,6 +464,16 @@ export function createCockpit(options: CockpitOptions): AppOptions {
     }
     const hosts = auditHosts()
     if (hosts.length === 0) {
+      if (audit.errors.length > 0) {
+        text(frame, rect.x, rect.y + 1, "a auditoria falhou:", frame.theme.destructive, rect)
+        let y = rect.y + 2
+        for (const error of audit.errors.slice(0, 5)) {
+          if (y >= rect.y + rect.rows) break
+          text(frame, rect.x, y, clip(error, rect.columns), frame.theme.destructive, rect)
+          y++
+        }
+        return
+      }
       text(frame, rect.x, rect.y + 1, "nenhum host no hosts.toml.", frame.theme.muted, rect)
       return
     }

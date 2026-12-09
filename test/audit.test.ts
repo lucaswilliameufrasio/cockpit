@@ -72,6 +72,33 @@ test("parseAuditPanel: mapeia hosts, contagens e erro", () => {
   assert.match(parsed.errors.join(" "), /mac: ignorado/)
 })
 
+test("erros globais da auditoria aparecem em vez de lista vazia", () => {
+  const broken: AuditSnapshot = {
+    schema: 1,
+    generatedAt: now,
+    hosts: [],
+    errors: ["mcp-audit panel: falhou ao falar com o host"],
+  }
+  const app = createTestApp({
+    ...createCockpit({
+      load: () => snapshot,
+      initial: snapshot,
+      initialAudit: broken,
+      loadAudit: () => broken,
+      onQuit: () => {},
+    }),
+    columns: 120,
+    rows: 20,
+  })
+  app.settle()
+  app.press("ctrl+m")
+  app.settle()
+  const screen = app.screen().join("\n")
+  assert.match(screen, /a auditoria falhou/)
+  assert.match(screen, /mcp-audit panel/)
+  assert.doesNotMatch(screen, /nenhum host no hosts\.toml/)
+})
+
 test("tui: ctrl+m mostra hosts e enter abre achados", () => {
   const app = createTestApp({
     ...createCockpit({
